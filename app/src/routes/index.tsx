@@ -6,7 +6,9 @@ import { scrollScrubScenes, scrollScrubTheme } from "@/scroll-scrub-scenes";
 import "@fontsource-variable/geist";
 import "@fontsource/geist-mono/400.css";
 import { isPages, publicAsset } from "@/site-path";
+import { Gallery } from "../Gallery";
 import "../winter.css";
+import "../jobs.css";
 export const Route = createFileRoute("/")({
   component: Index,
   head: () => ({
@@ -89,6 +91,7 @@ function Index() {
         </nav>
       </header>
       <ScrollScrub scenes={scrollScrubScenes} theme={scrollScrubTheme} />
+      <Gallery />
       <section id="quote">
         {isPages ? (
           <div>
