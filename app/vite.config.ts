@@ -19,9 +19,11 @@ const QUANTA_ICONS_SHIM = fileURLToPath(
 );
 
 export default defineConfig(({ command, mode }) => {
+  const pagesBase = process.env.PAGES_BASE;
   const designInspectorEnabled = process.env.HF_DESIGN_INSPECTOR === "1" || mode === "design";
 
   return {
+    base: pagesBase,
     // fsevents can miss edits under some setups (bun-launched dev, synced/virtual
     // dirs), leaving HMR dead so changes only appear after a manual restart.
     // Polling the watcher makes file changes reliably trigger HMR / SSR reload.
@@ -30,7 +32,13 @@ export default defineConfig(({ command, mode }) => {
     },
     resolve: {
       tsconfigPaths: true,
-      alias: [{ find: /^@higgsfield-ai\/icons(\/.*)?$/, replacement: QUANTA_ICONS_SHIM }],
+      alias: [
+        { find: /^@higgsfield-ai\/icons(\/.*)?$/, replacement: QUANTA_ICONS_SHIM },
+        ...(pagesBase ? [{
+          find: /^cloudflare:workers$/,
+          replacement: fileURLToPath(new URL("./scripts/static-bindings.mjs", import.meta.url)),
+        }] : []),
+      ],
     },
     // The server bundle runs as a Cloudflare Worker — there is no node_modules
     // at runtime. Vite's default SSR build leaves npm deps as bare external
@@ -47,7 +55,7 @@ export default defineConfig(({ command, mode }) => {
       // both variants bundle their edge build (react-dom's web-streams server,
       // etc.) instead of the Node variant leaning on nodejs_compat shims.
       // `vite dev` SSR runs in Node, where default node resolution is correct.
-      ...(command === "build"
+      ...(command === "build" && !pagesBase
         ? {
             target: "webworker" as const,
             resolve: {
@@ -64,12 +72,12 @@ export default defineConfig(({ command, mode }) => {
       // `cloudflare:workers` is a workerd runtime built-in that exposes the Worker
       // env / bindings (D1 `DB`, R2 `STORAGE`). Like node: builtins it must NOT be
       // bundled; the runtime provides it. (`ssr.external` is typed string[].)
-      external: ["cloudflare:workers"],
+      external: pagesBase ? [] : ["cloudflare:workers"],
     },
     build: {
       // Keep `cloudflare:*` external in the SSR rollup pass too — `noExternal`
       // above would otherwise try to resolve+bundle it and fail.
-      rollupOptions: { external: [/^cloudflare:/] },
+      rollupOptions: { external: pagesBase ? [] : [/^cloudflare:/] },
     },
     plugins: [
       // Local SVG assets (e.g. the branded generate-button sparkle) import as
@@ -98,6 +106,7 @@ export default defineConfig(({ command, mode }) => {
       // localStorage, navigator) during render or at module top level — only
       // inside effects/handlers, or guarded with `typeof window !== "undefined"`.
       tanstackStart({
+        ...(pagesBase ? { router: { routeFileIgnorePattern: "^app\\.tsx$" } } : {}),
         server: { entry: "server" },
       }),
       higgsfieldDesignInspectorVitePlugin(designInspectorEnabled),

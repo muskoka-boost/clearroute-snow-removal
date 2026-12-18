@@ -16,6 +16,7 @@ import { reportHiggsfieldError } from "../lib/higgsfield-error-reporting";
 // Page metadata (browser <title>/favicon + social og: tags) committed into the
 // repo by the marketplace meta API and read at BUILD time — no runtime fetch.
 // Editing it via the app settings UI rewrites this file and redeploys the app.
+import { isPages, publicAsset } from "@/site-path";
 import appMetaJson from "../app-meta.json";
 
 declare const __HF_DESIGN_INSPECTOR__: boolean;
@@ -54,13 +55,13 @@ const APP_HOST_ZONES = ["higgsfield.app", "higgsfield-dev.app"];
 
 function toOwnAssetUrl(value: string | null | undefined): string | null {
   if (!value) return null;
-  if (value.startsWith("/")) return value; // already root-relative
+  if (value.startsWith("/")) return publicAsset(value);
   try {
     const u = new URL(value);
     const isAppHost = APP_HOST_ZONES.some(
       (zone) => u.hostname === zone || u.hostname.endsWith(`.${zone}`),
     );
-    if (isAppHost) return u.pathname + u.search;
+    if (isAppHost) return publicAsset(u.pathname) + u.search;
     return value; // external host (CDN, etc.) — keep absolute
   } catch {
     return value; // not a parseable URL — leave as-is
@@ -69,7 +70,9 @@ function toOwnAssetUrl(value: string | null | undefined): string | null {
 
 function buildHead(meta: AppMeta) {
   const title = meta.og_title ?? DEFAULT_TITLE;
-  const description = meta.og_description ?? DEFAULT_DESCRIPTION;
+  const description = isPages
+    ? "ClearRoute Snow Removal for driveways and parking lots."
+    : meta.og_description ?? DEFAULT_DESCRIPTION;
   const ogImage = toOwnAssetUrl(meta.og_image_url);
   const favicon = toOwnAssetUrl(meta.favicon_url);
   const ogVideo = toOwnAssetUrl(meta.og_video_url);
